@@ -9,7 +9,7 @@ Sidecar Chat opens a conversation beside the main chat. It opens a fresh session
 This release supports DeepSeek Harness **0.2.2-rc.5** and **0.2.3-alpha.3**. Desktop supplies its own runtime. For a standalone CLI, use the Node.js version required by the selected Harness release and install pnpm on your PATH. If you enabled DeepSeek's optional `@deepseek-ai/dsh-client-ui-sidechat` in the same profile, remove it first because both extensions register `/side`.
 
 ```sh
-dsh plugin --profile web add https://github.com/PengJunchen/dsh-sidecar-chat/releases/download/v0.3.0/dsh-sidecar-chat-0.3.0.tgz
+dsh plugin --profile web add https://github.com/PengJunchen/dsh-sidecar-chat/releases/download/v0.3.1/dsh-sidecar-chat-0.3.1.tgz
 dsh web
 ```
 
@@ -27,9 +27,9 @@ For the desktop app, install the tarball through the native plugin manager or us
 
 ## Behavior
 
-The bundle creates an empty Harness Session. The sidebar stores only the main and side session IDs. It reads visible text from the linked main session only when explicitly asked to quote. The side model has no workspace tools, including session search and shell access. The main chat keeps its configured tools. Explicit `@` references use the native Harness access checks. Excerpts enter a model request when the user sends the draft. Older side tabs display an upgrade notice. Their records remain stored. Open a new side chat to use the current isolation policy.
+The bundle creates an empty Harness Session. The sidebar stores only the main and side session IDs. It reads visible text from the linked main session only when explicitly asked to quote. Ordinary tools keep their Harness permissions. For side sessions created with this version, the native session-event reads can target the side chat and its linked main chat. Broad history search and direct event reads from unrelated sessions require an explicit `@` reference instead. Excerpts enter a model request when the user sends the draft. Previously linked tabs can still quote their main chat and return drafts. Start a new side chat to use native targeted reads of the main chat if the tab predates this release. Original fork-only tabs retain their stored records.
 
-The UI uses the public command, text-interaction, conversation, and right-sidebar extension points. The Host entry applies the side-session tool boundary before new or restored side sessions can send prompts. See [upstream attribution](NOTICE.md).
+The UI uses the public command, text-interaction, conversation, and right-sidebar extension points. The Host entry applies the history check only to identified side agents. The linked main chat and other ordinary Harness sessions retain their configuration. See [upstream attribution](NOTICE.md).
 
 ## Develop
 

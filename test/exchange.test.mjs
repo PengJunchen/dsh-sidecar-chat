@@ -29,5 +29,7 @@ test('only the latest completed turn contributes visible text to an explicit quo
     { type: 'transient', event: { type: 'assistant/live-chunk' } },
   ];
   assert.deepEqual(latestExchange(events), { question: 'latest human', answer: 'visible reply' });
-  assert.equal(latestExchange(events.slice(7)), undefined);
+  assert.deepEqual(latestExchange(events.slice(9)), { question: '', answer: 'visible reply' });
+  assert.equal(latestExchange(events.slice(-2)), undefined);
+  assert.deepEqual(latestExchange(events.slice(-2), { allowQuestion: true }), { question: 'still running', answer: '' });
 });

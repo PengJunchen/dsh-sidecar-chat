@@ -4,7 +4,6 @@ import type { ResourceProvider } from '@deepseek-ai/dsh-client-resources/client'
 import { RemoteError, remoteErrorOf } from '@deepseek-ai/dsh-typert-protocol'
 
 import { parseSidechatAddress } from './link.ts'
-import { isScopedSidecar } from '../session-scope.ts'
 
 declare module '@deepseek-ai/dsh-api-session-controller/client' {
   interface SessionReferenceSourceMap {
@@ -29,15 +28,15 @@ export function sidechatResourceProvider(sessions: Pick<ISessions, 'retain'>): R
   return {
     protocol: 'community-sidecar',
     async *open(address, { signal }) {
-      const id = parseSidechatAddress(address)?.child
-      if (!isScopedSidecar(id)) {
+      const link = parseSidechatAddress(address)
+      if (!link?.parent) {
         yield { ok: false, error: new RemoteError('gateway/bad-request', `sidechat: invalid resource address "${address}"`, {}) }
         return
       }
       if (signal.aborted) return
       let reference: SessionReference
       try {
-        reference = sessions.retain(id, { source: 'communitySidecar', facets: { conversation: true }, signal })
+        reference = sessions.retain(link.child, { source: 'communitySidecar', facets: { conversation: true }, signal })
       } catch (error) {
         yield { ok: false, error: remoteErrorOf(error)
           ?? new RemoteError('gateway/internal', error instanceof Error ? error.message : String(error), {}) }

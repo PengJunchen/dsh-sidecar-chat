@@ -3,7 +3,6 @@ import { SidechatControl } from './control.ts';
 import { parseSidechatAddress, SIDECHAT_ADDRESS } from './link.ts';
 import { sidechatResourceProvider } from './resource.ts';
 import { sidePrompt, selectionDraft } from './prompt.ts';
-import { isScopedSidecar } from '../session-scope.ts';
 
 const id = 'dsh-sidecar-chat';
 const ns = 'communitySidecar';
@@ -22,9 +21,8 @@ const messages = {
     noExcerpt: 'No completed text is available to quote yet.', excerptFailed: 'Could not read this conversation.',
     excerptAdded: 'Main chat excerpt added to the side draft.',
     returnAdded: 'Side chat note added to the main draft. Review it before sending.',
-    wrongParent: 'Return to the linked main chat to move text between these conversations.',
-    legacy: 'This older tab predates session isolation. Open a new side chat to continue here.',
-    scope: 'By default this side chat sees only its own messages. Quote this main chat or select another session with @ to share it explicitly.',
+    legacy: 'This older tab was created as a fork. Open a new side chat for a separate transcript.',
+    scope: 'Quote the linked main chat. To share a different conversation, select it with @.',
   },
   zh: {
     open: '打开侧边对话', ask: '在侧边对话中提问', title: '侧边对话',
@@ -40,9 +38,8 @@ const messages = {
     noExcerpt: '暂时没有可引用的已完成文本。', excerptFailed: '无法读取此会话。',
     excerptAdded: '已将主会话摘录加入右侧草稿。',
     returnAdded: '已将侧边对话的结论加入主会话草稿，可检查后发送。',
-    wrongParent: '请回到关联的主会话，再在两边引用内容。',
-    legacy: '此旧标签创建时还没有会话隔离。请新开侧边对话继续。',
-    scope: '侧边默认只读取自己的消息。可引用当前主会话，或用 @ 明确选择要引用的其他会话。',
+    legacy: '此旧标签由会话分支创建。请新开侧边对话以使用独立记录。',
+    scope: '可引用关联的主会话。要读取其他会话，请用 @ 选择具体来源。',
   },
 };
 const panelStyle = { display: 'flex', flexDirection: 'column', minWidth: 0, minHeight: 0, width: '100%', height: '100%' };
@@ -76,7 +73,7 @@ function SelectionAction({ ask, dismiss, readText, clearSelection, t }) {
 function SidecarTab({ useResource, useTabInfo, SessionProvider, renderSlot, t, transfer, openIndependent }) {
   const { tab } = useTabInfo();
   const link = parseSidechatAddress(tab.contentId);
-  if (link?.parent === undefined || !isScopedSidecar(link.child)) {
+  if (link?.parent === undefined) {
     return <div style={panelStyle} data-sidecar-legacy="">
       <p style={noticeStyle}>{t('legacy')}</p>
       <div style={{ display: 'flex', gap: 8, padding: '0 12px', flexWrap: 'wrap' }}>

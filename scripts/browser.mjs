@@ -78,6 +78,16 @@ try {
   await modelButton(main, 'fixture-main').waitFor();
   assert.equal(await currentId(), parent);
 
+  for (const [prompt, expected] of [
+    ['Check normal tool', 'Side normal tool confirmed'],
+    ['Check linked main tool', 'Linked main tool confirmed'],
+    ['Check unauthorized lookup', 'Unrelated lookup blocked'],
+    ['Check unauthorized search', 'Broad search blocked'],
+  ]) {
+    await side.locator(composer).fill(prompt);
+    await side.getByRole('button', { name: 'Send message', exact: true }).click();
+    await side.getByText(expected, { exact: true }).waitFor();
+  }
   await side.locator(composer).fill('Read the selected reference ');
   await side.locator(composer).press('End');
   await page.keyboard.type('@UnrelatedArchive');
@@ -123,7 +133,7 @@ try {
   await quoted.waitFor();
   assert.equal(await currentId(), parent);
   assert.deepEqual(errors, []);
-  console.log('PASS: official Web runtime, header entry, child model switch, isolated tool schemas and request histories, explicit foreign reference, explicit context and return drafts, slash and selected text, reload.');
+  console.log('PASS: official Web runtime, header entry, child model switch, ordinary tool execution, linked-history access, unrelated lookup refusal, explicit foreign reference, explicit context and return drafts, slash and selected text, reload.');
 } catch (error) {
   await page.screenshot({ path: join(evidence, 'failed.png') }).catch(() => {});
   console.error(errors.map(error => error.replace(/https?:\/\/\S+/g, '[url]')));
