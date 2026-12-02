@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { SidechatControl } from './control.ts';
 import { parseSidechatAddress, SIDECHAT_ADDRESS } from './link.ts';
 import { sidechatResourceProvider } from './resource.ts';
 import { sidePrompt, selectionDraft } from './prompt.ts';
+import { isScopedSidecar } from '../session-scope.ts';
 
 const id = 'dsh-sidecar-chat';
 const ns = 'communitySidecar';
@@ -22,8 +23,8 @@ const messages = {
     excerptAdded: 'Main chat excerpt added to the side draft.',
     returnAdded: 'Side chat note added to the main draft. Review it before sending.',
     wrongParent: 'Return to the linked main chat to move text between these conversations.',
-    legacy: 'This tab is from an earlier version that opened a fork.',
-    openLegacy: 'Show earlier side chat',
+    legacy: 'This older tab predates session isolation. Open a new side chat to continue here.',
+    scope: 'By default this side chat sees only its own messages. Quote this main chat or select another session with @ to share it explicitly.',
   },
   zh: {
     open: '打开侧边对话', ask: '在侧边对话中提问', title: '侧边对话',
@@ -40,8 +41,8 @@ const messages = {
     excerptAdded: '已将主会话摘录加入右侧草稿。',
     returnAdded: '已将侧边对话的结论加入主会话草稿，可检查后发送。',
     wrongParent: '请回到关联的主会话，再在两边引用内容。',
-    legacy: '此标签由旧版本以会话分支方式创建。',
-    openLegacy: '查看旧侧边对话',
+    legacy: '此旧标签创建时还没有会话隔离。请新开侧边对话继续。',
+    scope: '侧边默认只读取自己的消息。可引用当前主会话，或用 @ 明确选择要引用的其他会话。',
   },
 };
 const panelStyle = { display: 'flex', flexDirection: 'column', minWidth: 0, minHeight: 0, width: '100%', height: '100%' };
@@ -75,28 +76,31 @@ function SelectionAction({ ask, dismiss, readText, clearSelection, t }) {
 function SidecarTab({ useResource, useTabInfo, SessionProvider, renderSlot, t, transfer, openIndependent }) {
   const { tab } = useTabInfo();
   const link = parseSidechatAddress(tab.contentId);
-  const [legacy, setLegacy] = useState(false);
-  const resource = useResource(tab.contentId);
-  const failed = resource.status === 'failed';
-  const labels = { excerpt: t('excerpt'), returned: t('returned'), question: t('question'), answer: t('answer') };
-  if (link?.parent === undefined && !legacy) {
+  if (link?.parent === undefined || !isScopedSidecar(link.child)) {
     return <div style={panelStyle} data-sidecar-legacy="">
       <p style={noticeStyle}>{t('legacy')}</p>
       <div style={{ display: 'flex', gap: 8, padding: '0 12px', flexWrap: 'wrap' }}>
         <button type="button" style={actionStyle} onClick={openIndependent}>{t('open')}</button>
-        <button type="button" style={actionStyle} onClick={() => setLegacy(true)}>{t('openLegacy')}</button>
       </div>
     </div>;
   }
+  const labels = { excerpt: t('excerpt'), returned: t('returned'), question: t('question'), answer: t('answer') };
   return <div style={panelStyle} data-sidecar-chat="" data-sidebar-chat="">
-    {link?.parent && <div style={{ display: 'flex', gap: 8, padding: '8px 12px', flexWrap: 'wrap' }}>
+    <div title={t('scope')} style={{ display: 'flex', gap: 8, padding: '8px 12px', flexWrap: 'wrap' }}>
       <button type="button" style={actionStyle} onClick={() => transfer(link, 'read', labels)}>{t('read')}</button>
       <button type="button" style={actionStyle} onClick={() => transfer(link, 'return', labels)}>{t('sendBack')}</button>
-    </div>}
-    {resource.value === undefined
-      ? <p style={noticeStyle} role={failed ? 'alert' : 'status'}>{t(failed ? 'failed' : 'waiting')}</p>
-      : <SessionProvider session={resource.value}>{renderSlot('sidecarChat.conversation', {})}</SessionProvider>}
+    </div>
+    <SidecarContent address={tab.contentId} {...{useResource, SessionProvider, renderSlot, t}} />
   </div>;
+}
+
+function SidecarContent({ address, useResource, SessionProvider, renderSlot, t }) {
+  const resource = useResource(address);
+  if (resource.value === undefined) {
+    const failed = resource.status === 'failed';
+    return <p style={noticeStyle} role={failed ? 'alert' : 'status'}>{t(failed ? 'failed' : 'waiting')}</p>;
+  }
+  return <SessionProvider session={resource.value}>{renderSlot('sidecarChat.conversation', {})}</SessionProvider>;
 }
 
 const renderChat = ({ renderSlot }) => renderSlot('conversation.session', { view: 'chat' });

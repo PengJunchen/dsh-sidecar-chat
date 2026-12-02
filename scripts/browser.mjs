@@ -23,7 +23,17 @@ try {
   await page.locator('[data-row-key^="workspace:"]').first().waitFor();
   await page.getByText('New Session', { exact: true }).first().click();
   await main.locator(composer).waitFor();
+  await main.locator(composer).fill('UnrelatedArchive');
+  await main.getByRole('button', { name: 'Send message', exact: true }).click();
+  await main.getByText('OTHER-SESSION-FIXTURE-98F4', { exact: true }).waitFor();
   const currentId = () => main.getAttribute('data-conversation-session');
+  const unrelatedId = await currentId();
+  await page.getByText('New Session', { exact: true }).first().click();
+  await page.waitForFunction(({ selector, previous }) => {
+    const next = document.querySelector(selector)?.getAttribute('data-conversation-session');
+    return Boolean(next && next !== previous);
+  }, { selector: content + ':not([data-sidecar-chat] *)', previous: unrelatedId });
+  await main.locator(composer).waitFor();
   await main.locator(composer).fill('Original question');
   await main.getByRole('button', { name: 'Send message', exact: true }).click();
   await main.getByText('Answered by fixture-main', { exact: true }).waitFor();
@@ -35,7 +45,7 @@ try {
   assert.equal(await side.getByText('Original question', { exact: true }).count(), 0);
   assert.equal(await side.getByText('Answered by fixture-main', { exact: true }).count(), 0);
   const child = await getThread(side).getAttribute('data-conversation-session');
-  assert.ok(child && child !== parent);
+  assert.ok(child?.startsWith('session-sidecar-') && child !== parent);
   await modelButton(side, 'fixture-main').click();
   const menu = page.getByRole('menu').filter({ visible: true });
   const drill = menu.getByRole('menuitem').filter({ has: page.locator('[data-model-id="fixture-main"]') });
@@ -67,6 +77,14 @@ try {
   await modelButton(side, 'fixture-side').waitFor();
   await modelButton(main, 'fixture-main').waitFor();
   assert.equal(await currentId(), parent);
+
+  await side.locator(composer).fill('Read the selected reference ');
+  await side.locator(composer).press('End');
+  await page.keyboard.type('@UnrelatedArchive');
+  await page.getByRole('option', { name: /UnrelatedArchive/ }).click();
+  await side.getByRole('button', { name: 'Send message', exact: true }).click();
+  await side.getByText('Explicit session reference confirmed', { exact: true }).waitFor();
+  assert.equal(await main.getByText('OTHER-SESSION-FIXTURE-98F4', { exact: true }).count(), 0);
 
   await main.locator(composer).fill('/side');
   await main.locator(composer).press('Enter');
@@ -105,7 +123,7 @@ try {
   await quoted.waitFor();
   assert.equal(await currentId(), parent);
   assert.deepEqual(errors, []);
-  console.log('PASS: official Web runtime, header entry, child model switch, isolated request histories, explicit context and return drafts, slash and selected text, reload.');
+  console.log('PASS: official Web runtime, header entry, child model switch, isolated tool schemas and request histories, explicit foreign reference, explicit context and return drafts, slash and selected text, reload.');
 } catch (error) {
   await page.screenshot({ path: join(evidence, 'failed.png') }).catch(() => {});
   console.error(errors.map(error => error.replace(/https?:\/\/\S+/g, '[url]')));

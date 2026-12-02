@@ -3,6 +3,7 @@ import type { SessionId } from '@deepseek-ai/dsh-session/types';
 import { sidechatAddress, type SidechatLink } from './link.ts';
 import { latestExchange } from './exchange.ts';
 import { selectionDraft } from './prompt.ts';
+import { createSidecarId, isScopedSidecar } from '../session-scope.ts';
 
 function createNoticeStore<T>(value: T) {
   const listeners = new Set<() => void>();
@@ -42,7 +43,9 @@ export class SidechatControl {
     this.creating.add(parent);
     try {
       const cwd = this.ctx.sessions.list.getSnapshot().byId[parent]?.cwd;
-      const child = await this.ctx.sessions.create(cwd ? { cwd } : {});
+      const expectedId = createSidecarId() as SessionId;
+      const child = await this.ctx.sessions.create({ sessionId: expectedId, ...(cwd ? { cwd } : {}) });
+      if (child !== expectedId) return this.notify('createFailed');
       if (this.closed) return 'createFailed';
       if (draft !== undefined && !await this.stage(child, draft, 'keep')) {
         return this.notify('draftFailed');
@@ -57,7 +60,7 @@ export class SidechatControl {
 
   async transfer(link: SidechatLink, direction: Direction, labels: Labels): Promise<void> {
     const { parent, child } = link;
-    if (!parent || this.closed || this.transferring.has(child)) return;
+    if (!parent || !isScopedSidecar(child) || this.closed || this.transferring.has(child)) return;
     if (this.ctx.sidebarRight.mounted.getSnapshot() !== parent) {
       this.notify('wrongParent');
       return;
