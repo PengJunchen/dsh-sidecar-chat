@@ -1,0 +1,24 @@
+- insert:
+    - id: sidecar-fixture
+      name: '__FIXTURE__'
+- id: agent-default-model
+  config:
+    provider: sidecar-fixture
+    model: fixture-main
+- id: ui-settings-general
+  config:
+    welcomeNoticeVersion: '2026-09-28.1'
+- id: ui-settings-models
+  config:
+    credentialOnboarding: false
+- id: session-title-llm
+  disabled: true
+- id: otel
+  disabled: true
+- id: session-telemetry-otel
+  disabled: true
+- id: session-log-deepseek
+  disabled: true
+- id: workspace-controller
+  config:
+    documentsDirectory: '__WORKSPACE__'
