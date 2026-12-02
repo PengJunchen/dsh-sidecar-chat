@@ -6,14 +6,14 @@
 
 ## 安装
 
-适配 **DeepSeek Harness 0.2.3-alpha.3**。运行此版本需要 Node.js 24.22.3 或 26.13.1 及以上版本，并在 PATH 中安装 pnpm。若同一配置已启用官方可选实验插件 `@deepseek-ai/dsh-client-ui-sidechat`，请先移除它。两个插件都注册了 `/side`。
+适配 **DeepSeek Harness 0.2.2-rc.5** 和 **0.2.3-alpha.3**。桌面应用自带运行时。单独使用 CLI 时，请按所用 Harness 版本的要求准备 Node.js，并在 PATH 中安装 pnpm。若同一配置已启用官方可选实验插件 `@deepseek-ai/dsh-client-ui-sidechat`，请先移除它。两个插件都注册了 `/side`。
 
 ```sh
-dsh plugin --profile web add https://github.com/PengJunchen/dsh-sidecar-chat/releases/download/v0.1.0/dsh-sidecar-chat-0.1.0.tgz
+dsh plugin --profile web add https://github.com/PengJunchen/dsh-sidecar-chat/releases/download/v0.1.1/dsh-sidecar-chat-0.1.1.tgz
 dsh web
 ```
 
-桌面使用对应版本，把插件添加到 `desktop` 配置后重启。已验证的运行环境是官方 npm Web 版，具体验证范围见[发布记录](https://github.com/PengJunchen/dsh-sidecar-chat/releases/tag/v0.1.0)。
+桌面可从原生插件管理器安装下载的压缩包，也可使用桌面应用自带的 CLI，把安装命令的 `--profile web` 改为 `--profile desktop`。已在官方 macOS 桌面 `0.2.2-rc.5` 验证插件加载及右栏入口，两版 Web 均完成集成测试。在 `0.2.2-rc.5` 中，侧边会话按普通分支保存，也可能出现在左侧会话历史。
 
 ## 使用
 

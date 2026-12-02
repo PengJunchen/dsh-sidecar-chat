@@ -1,4 +1,4 @@
-import { IconCompareSplitOutlineRegular, Toast } from '@deepseek-ai/dsh-client-ui-primitives/client';
+import { useEffect } from 'react';
 import { SidechatControl } from './control.ts';
 import { parseSidechatAddress, SIDECHAT_ADDRESS, sidechatResourceProvider } from './resource.ts';
 import { sidePrompt, selectionDraft } from './prompt.ts';
@@ -37,11 +37,15 @@ const actionStyle = { display: 'inline-flex', alignItems: 'center', gap: '6px', 
   border: '1px solid var(--dsw-alias-separator-primary, #a0a0a055)', borderRadius: 6,
   background: 'var(--dsw-alias-surface-1, Canvas)', color: 'inherit', cursor: 'pointer', font: 'inherit' };
 
+function SideIcon() {
+  return <span aria-hidden="true" style={{ fontSize: '16px', lineHeight: 1 }}>◫</span>;
+}
+
 function HeaderAction({ open, useSession, t }) {
   const disabled = useSession(session => session?.subagent != null);
   if (disabled) return null;
   return <button type="button" style={actionStyle} onClick={open} title={t('description')}>
-    <IconCompareSplitOutlineRegular size={16} aria-hidden="true" />{t('title')}
+    <SideIcon />{t('title')}
   </button>;
 }
 
@@ -78,12 +82,21 @@ function SidecarConversation({ useSession, renderFactorySlot }) {
 function SidecarTitle({ useTabInfo, useSessions, t }) {
   const child = parseSidechatAddress(useTabInfo().tab.contentId);
   const title = useSessions(value => child === undefined ? undefined : value.byId[child]?.displayTitle);
-  return <><IconCompareSplitOutlineRegular size={16} aria-hidden="true" />{title ?? t('title')}</>;
+  return <><SideIcon />{title ?? t('title')}</>;
 }
 
 function Notice({ useNotice, dismiss, t }) {
   const item = useNotice(value => value);
-  return item === null ? null : <Toast key={item.serial} text={t(item.key)} onDone={dismiss} />;
+  useEffect(() => {
+    if (item === null) return;
+    const timer = setTimeout(dismiss, 5000);
+    return () => clearTimeout(timer);
+  }, [item, dismiss]);
+  if (item === null) return null;
+  return <div role="status" style={{ ...actionStyle, position: 'fixed', top: '48px', left: '50%',
+    transform: 'translateX(-50%)', zIndex: 20 }}><span>{t(item.key)}</span>
+    <button type="button" aria-label={t('dismiss')} onClick={dismiss}>×</button>
+  </div>;
 }
 
 export const inject = [
@@ -101,7 +114,7 @@ export function apply(ctx) {
   ctx.effect(() => () => control.dispose(), 'sidecar: cancel publication on unload');
   ctx.effect(() => ctx.commandUi.register({
     name: 'side', label: () => t('open'), description: () => t('description'),
-    icon: IconCompareSplitOutlineRegular, available: () => true,
+    available: () => true,
     ui: { kind: 'action', run: ({ sessionId }) => { void control.fork(sessionId); } },
   }), 'sidecar: bare /side');
   // The native action handles the bare command. This trigger claims only a line with an argument.

@@ -1,8 +1,23 @@
 /** Session branching adapted from DeepSeek Harness Side Chat. See NOTICE.md. */
 import type { Context } from '@deepseek-ai/cordis';
-import { createSnapshotStore } from '@deepseek-ai/dsh-client-store';
 import type { SessionId } from '@deepseek-ai/dsh-session/types';
 import { sidechatAddress } from './resource.ts';
+
+function createNoticeStore<T>(value: T) {
+  const listeners = new Set<() => void>();
+  return {
+    getSnapshot: () => value,
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => { listeners.delete(listener); };
+    },
+    set(next: T) {
+      if (Object.is(value, next)) return;
+      value = next;
+      for (const listener of listeners) listener();
+    },
+  };
+}
 
 type Failure = 'createFailed' | 'noTurn' | 'subagentSource' | 'draftFailed';
 
@@ -13,7 +28,7 @@ function forkUnavailable(error: unknown): boolean {
 
 /** Capture the owner before awaiting a fork and keep draft text in the new child. */
 export class SidechatControl {
-  readonly notice = createSnapshotStore<{ serial: number; key: Failure } | null>(null);
+  readonly notice = createNoticeStore<{ serial: number; key: Failure } | null>(null);
   private serial = 0;
   private closed = false;
   private readonly pending = new Set<SessionId>();

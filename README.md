@@ -6,14 +6,14 @@ Sidecar Chat opens a conversation beside the main chat. It branches from the lat
 
 ## Install
 
-This release supports DeepSeek Harness **0.2.3-alpha.3**, the current public preview at release. For this version use Node.js 24.22.3 or 26.13.1 and later, and install pnpm on your PATH. If you enabled DeepSeek's optional `@deepseek-ai/dsh-client-ui-sidechat` in the same profile, remove it first because both extensions register `/side`.
+This release supports DeepSeek Harness **0.2.2-rc.5** and **0.2.3-alpha.3**. Desktop supplies its own runtime. For a standalone CLI, use the Node.js version required by the selected Harness release and install pnpm on your PATH. If you enabled DeepSeek's optional `@deepseek-ai/dsh-client-ui-sidechat` in the same profile, remove it first because both extensions register `/side`.
 
 ```sh
-dsh plugin --profile web add https://github.com/PengJunchen/dsh-sidecar-chat/releases/download/v0.1.0/dsh-sidecar-chat-0.1.0.tgz
+dsh plugin --profile web add https://github.com/PengJunchen/dsh-sidecar-chat/releases/download/v0.1.1/dsh-sidecar-chat-0.1.1.tgz
 dsh web
 ```
 
-For the desktop app, use the matching Harness version and add the bundle to the `desktop` profile, then reopen that profile. The browser integration is verified against the public npm Web runtime. See [the release](https://github.com/PengJunchen/dsh-sidecar-chat/releases/tag/v0.1.0) for the tested scope.
+For the desktop app, install the tarball through the native plugin manager or use the Desktop-installed CLI with `--profile desktop`. The plugin has been verified to load and open the sidebar on the official macOS desktop **0.2.2-rc.5**. The Web integration covers both versions. In `0.2.2-rc.5`, side chats are stored as ordinary branches and can also appear in the session history.
 
 ## Use
 
