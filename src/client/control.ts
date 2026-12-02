@@ -1,7 +1,8 @@
-/** Session branching adapted from DeepSeek Harness Side Chat. See NOTICE.md. */
 import type { Context } from '@deepseek-ai/cordis';
 import type { SessionId } from '@deepseek-ai/dsh-session/types';
-import { sidechatAddress } from './resource.ts';
+import { sidechatAddress, type SidechatLink } from './link.ts';
+import { latestExchange } from './exchange.ts';
+import { selectionDraft } from './prompt.ts';
 
 function createNoticeStore<T>(value: T) {
   const listeners = new Set<() => void>();
@@ -19,67 +20,83 @@ function createNoticeStore<T>(value: T) {
   };
 }
 
-type Failure = 'createFailed' | 'noTurn' | 'subagentSource' | 'draftFailed';
+type NoticeKey = 'createFailed' | 'subagentSource' | 'draftFailed' | 'noExcerpt' | 'excerptFailed'
+  | 'excerptAdded' | 'returnAdded' | 'wrongParent';
+type Direction = 'read' | 'return';
+type Labels = { excerpt: string; returned: string; question: string; answer: string };
 
-function forkUnavailable(error: unknown): boolean {
-  return error instanceof Error && error.name === 'SessionForkError'
-    && (error as Error & { rpcError?: { code: string } }).rpcError?.code === 'session/fork-unavailable';
-}
-
-/** Capture the owner before awaiting a fork and keep draft text in the new child. */
 export class SidechatControl {
-  readonly notice = createNoticeStore<{ serial: number; key: Failure } | null>(null);
+  readonly notice = createNoticeStore<{ serial: number; key: NoticeKey } | null>(null);
   private serial = 0;
   private closed = false;
-  private readonly pending = new Set<SessionId>();
+  private readonly creating = new Set<SessionId>();
+  private readonly transferring = new Set<SessionId>();
 
   constructor(private readonly ctx: Context) {}
 
-  async fork(source: SessionId, draft?: string): Promise<Failure | undefined> {
-    const main = this.ctx.sidebarRight.mounted.getSnapshot();
-    if (main === undefined || this.closed || this.pending.has(source)) return 'createFailed';
-    if (this.ctx.sessions.subagentAddress(source) !== undefined
-        || this.ctx.sessions.list.getSnapshot().byId[source]?.origin === 'subagent') {
-      return this.fail('subagentSource');
-    }
-    this.pending.add(source);
+  async open(source: SessionId, draft?: string): Promise<NoticeKey | undefined> {
+    const parent = this.ctx.sidebarRight.mounted.getSnapshot();
+    if (parent === undefined || this.closed || this.creating.has(parent)) return 'createFailed';
+    if (this.ctx.sessions.subagentAddress(source) !== undefined) return this.notify('subagentSource');
+
+    this.creating.add(parent);
     try {
-      let child: SessionId | undefined;
-      try {
-        await this.ctx.sessions.fork({ sessionId: source, origin: 'side', increaseTitle: true,
-          onCreated: id => { child = id; } });
-      } catch (error) {
-        // A failed title rename can follow a successful fork. The child can still open.
-        if (child === undefined) return this.fail(forkUnavailable(error) ? 'noTurn' : 'createFailed');
+      const cwd = this.ctx.sessions.list.getSnapshot().byId[parent]?.cwd;
+      const child = await this.ctx.sessions.create(cwd ? { cwd } : {});
+      if (this.closed) return 'createFailed';
+      if (draft !== undefined && !await this.stage(child, draft, 'keep')) {
+        return this.notify('draftFailed');
       }
-      if (child === undefined || this.closed) return 'createFailed';
-      if (draft !== undefined) {
-        try {
-          if (this.prepareDraft(child, draft) === 'blocked') return this.fail('draftFailed');
-        } catch {
-          return this.fail('draftFailed');
-        }
-      }
-      this.ctx.sidebarRight.openResourceIn(main, sidechatAddress(child));
+      this.ctx.sidebarRight.openResourceIn(parent, sidechatAddress(parent, child));
+    } catch {
+      return this.notify('createFailed');
     } finally {
-      this.pending.delete(source);
+      this.creating.delete(parent);
     }
   }
 
-  private prepareDraft(child: SessionId, draft: string) {
-    const reference = this.ctx.sessions.retain(child, { source: 'communitySidecar', facets: { conversation: true } });
+  async transfer(link: SidechatLink, direction: Direction, labels: Labels): Promise<void> {
+    const { parent, child } = link;
+    if (!parent || this.closed || this.transferring.has(child)) return;
+    if (this.ctx.sidebarRight.mounted.getSnapshot() !== parent) {
+      this.notify('wrongParent');
+      return;
+    }
+    this.transferring.add(child);
     try {
-      const binding = this.ctx.sessions.binding(child);
-      if (binding === undefined) return 'blocked';
-      return this.ctx.conversation.input.requestDraftInitialization(binding, {
-        prompt: draft, whenDraftExists: 'keep',
-      });
+      const reading = direction === 'read';
+      const source = reading ? parent : child;
+      const target = reading ? child : parent;
+      const exchange = await this.ctx.sessions.using(source, { source: 'communitySidecar' }, reference =>
+        latestExchange(reference.binding.eventSource.getSnapshot().entries));
+      if (this.closed) return;
+      const text = reading
+        ? [exchange?.question && (labels.question + ': ' + exchange.question),
+          exchange?.answer && (labels.answer + ': ' + exchange.answer)].filter(Boolean).join('\n')
+        : exchange?.answer;
+      if (!text) { this.notify('noExcerpt'); return; }
+      if (this.ctx.sidebarRight.mounted.getSnapshot() !== parent) { this.notify('wrongParent'); return; }
+      const label = reading ? labels.excerpt : labels.returned;
+      if (!await this.stage(target, selectionDraft(text, label), 'append')) {
+        this.notify('draftFailed');
+        return;
+      }
+      this.notify(reading ? 'excerptAdded' : 'returnAdded');
+    } catch {
+      this.notify('excerptFailed');
     } finally {
-      reference.release();
+      this.transferring.delete(child);
     }
   }
 
-  private fail(key: Failure): Failure {
+  private stage(session: SessionId, prompt: string, whenDraftExists: 'keep' | 'append') {
+    return this.ctx.sessions.using(session, { source: 'communitySidecar', facets: { conversation: true } }, reference =>
+      !this.closed && this.ctx.conversation.input.requestDraftInitialization(reference.binding, {
+        prompt, whenDraftExists,
+      }) === 'applied');
+  }
+
+  private notify(key: NoticeKey): NoticeKey {
     if (!this.closed) this.notice.set({ serial: ++this.serial, key });
     return key;
   }

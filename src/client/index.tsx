@@ -1,6 +1,7 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { SidechatControl } from './control.ts';
-import { parseSidechatAddress, SIDECHAT_ADDRESS, sidechatResourceProvider } from './resource.ts';
+import { parseSidechatAddress, SIDECHAT_ADDRESS } from './link.ts';
+import { sidechatResourceProvider } from './resource.ts';
 import { sidePrompt, selectionDraft } from './prompt.ts';
 
 const id = 'dsh-sidecar-chat';
@@ -11,24 +12,36 @@ const messages = {
     description: 'Open a separate conversation beside this one',
     waiting: 'Loading side chat…', failed: 'Could not open this side chat.',
     dismiss: 'Close', draftFailed: 'Could not prepare the side chat draft.',
-    noTurn: 'Finish a turn before opening a side chat.',
     createFailed: 'Could not create a side chat.',
     subagentSource: 'Side chats are unavailable in delegated sessions.',
     attachments: 'Send attachments from the side chat composer.',
     tooLong: 'The side chat question is too long.',
-    excerpt: 'Excerpt from the conversation',
+    excerpt: 'Excerpt from the main chat', returned: 'Note from side chat',
+    read: 'Quote main chat', sendBack: 'Draft back to main', question: 'User', answer: 'Assistant',
+    noExcerpt: 'No completed text is available to quote yet.', excerptFailed: 'Could not read this conversation.',
+    excerptAdded: 'Main chat excerpt added to the side draft.',
+    returnAdded: 'Side chat note added to the main draft. Review it before sending.',
+    wrongParent: 'Return to the linked main chat to move text between these conversations.',
+    legacy: 'This tab is from an earlier version that opened a fork.',
+    openLegacy: 'Show earlier side chat',
   },
   zh: {
     open: '打开侧边对话', ask: '在侧边对话中提问', title: '侧边对话',
     description: '在当前会话旁开启独立对话',
     waiting: '正在加载侧边对话…', failed: '无法打开此侧边对话。',
     dismiss: '关闭', draftFailed: '无法准备侧边对话草稿。',
-    noTurn: '完成一轮对话后即可打开侧边对话。',
     createFailed: '无法创建侧边对话。',
     subagentSource: '委派会话暂不支持侧边对话。',
     attachments: '请在侧边对话输入框中发送附件。',
     tooLong: '侧边对话的问题过长。',
-    excerpt: '会话摘录',
+    excerpt: '主会话摘录', returned: '来自侧边对话的结论',
+    read: '引用主会话', sendBack: '带回主会话草稿', question: '用户', answer: '助手',
+    noExcerpt: '暂时没有可引用的已完成文本。', excerptFailed: '无法读取此会话。',
+    excerptAdded: '已将主会话摘录加入右侧草稿。',
+    returnAdded: '已将侧边对话的结论加入主会话草稿，可检查后发送。',
+    wrongParent: '请回到关联的主会话，再在两边引用内容。',
+    legacy: '此标签由旧版本以会话分支方式创建。',
+    openLegacy: '查看旧侧边对话',
   },
 };
 const panelStyle = { display: 'flex', flexDirection: 'column', minWidth: 0, minHeight: 0, width: '100%', height: '100%' };
@@ -59,11 +72,27 @@ function SelectionAction({ ask, dismiss, readText, clearSelection, t }) {
   }}>{t('ask')}</button>;
 }
 
-function SidecarTab({ useResource, useTabInfo, SessionProvider, renderSlot, t }) {
+function SidecarTab({ useResource, useTabInfo, SessionProvider, renderSlot, t, transfer, openIndependent }) {
   const { tab } = useTabInfo();
+  const link = parseSidechatAddress(tab.contentId);
+  const [legacy, setLegacy] = useState(false);
   const resource = useResource(tab.contentId);
   const failed = resource.status === 'failed';
+  const labels = { excerpt: t('excerpt'), returned: t('returned'), question: t('question'), answer: t('answer') };
+  if (link?.parent === undefined && !legacy) {
+    return <div style={panelStyle} data-sidecar-legacy="">
+      <p style={noticeStyle}>{t('legacy')}</p>
+      <div style={{ display: 'flex', gap: 8, padding: '0 12px', flexWrap: 'wrap' }}>
+        <button type="button" style={actionStyle} onClick={openIndependent}>{t('open')}</button>
+        <button type="button" style={actionStyle} onClick={() => setLegacy(true)}>{t('openLegacy')}</button>
+      </div>
+    </div>;
+  }
   return <div style={panelStyle} data-sidecar-chat="" data-sidebar-chat="">
+    {link?.parent && <div style={{ display: 'flex', gap: 8, padding: '8px 12px', flexWrap: 'wrap' }}>
+      <button type="button" style={actionStyle} onClick={() => transfer(link, 'read', labels)}>{t('read')}</button>
+      <button type="button" style={actionStyle} onClick={() => transfer(link, 'return', labels)}>{t('sendBack')}</button>
+    </div>}
     {resource.value === undefined
       ? <p style={noticeStyle} role={failed ? 'alert' : 'status'}>{t(failed ? 'failed' : 'waiting')}</p>
       : <SessionProvider session={resource.value}>{renderSlot('sidecarChat.conversation', {})}</SessionProvider>}
@@ -80,7 +109,7 @@ function SidecarConversation({ useSession, renderFactorySlot }) {
 }
 
 function SidecarTitle({ useTabInfo, useSessions, t }) {
-  const child = parseSidechatAddress(useTabInfo().tab.contentId);
+  const child = parseSidechatAddress(useTabInfo().tab.contentId)?.child;
   const title = useSessions(value => child === undefined ? undefined : value.byId[child]?.displayTitle);
   return <><SideIcon />{title ?? t('title')}</>;
 }
@@ -115,7 +144,7 @@ export function apply(ctx) {
   ctx.effect(() => ctx.commandUi.register({
     name: 'side', label: () => t('open'), description: () => t('description'),
     available: () => true,
-    ui: { kind: 'action', run: ({ sessionId }) => { void control.fork(sessionId); } },
+    ui: { kind: 'action', run: ({ sessionId }) => { void control.open(sessionId); } },
   }), 'sidecar: bare /side');
   // The native action handles the bare command. This trigger claims only a line with an argument.
   ctx.effect(() => ctx.inputTriggers.registerSource({
@@ -131,14 +160,14 @@ export function apply(ctx) {
         name: 'side', token: '/side ',
         async submit() {
           signal.throwIfAborted();
-          const error = await control.fork(sessionId, prompt);
+          const error = await control.open(sessionId, prompt);
           return error === undefined ? { kind: 'success' } : { kind: 'error', text: t(error) };
         },
       } };
     },
   }), 'sidecar: /side prompt');
   slot('conversation.session.header.actions', {
-    id, locale: ns, order: 70, inject: sessionId => ({ open: () => { void control.fork(sessionId); } }),
+    id, locale: ns, order: 70, inject: sessionId => ({ open: () => { void control.open(sessionId); } }),
   }, HeaderAction);
   ctx.effect(() => ctx.uiConversation.interactions.register({
     id,
@@ -152,7 +181,7 @@ export function apply(ctx) {
   }), 'sidecar: selection context menu');
   slot('conversation.chat.text-interaction', {
     key: id, locale: ns,
-    inject: sessionId => ({ ask: text => { void control.fork(sessionId, text); } }),
+    inject: sessionId => ({ ask: text => { void control.open(sessionId, text); } }),
   }, SelectionAction);
   slot('shell.overlay', {
     id, locale: ns, inject: () => ({ hooks: { notice: control.notice }, dismiss: () => control.dismiss() }),
@@ -165,6 +194,13 @@ export function apply(ctx) {
   }), 'sidecar: tab type');
   slot('sidebar.right.pane.tab', {
     key: id, locale: ns, children: { 'sidecarChat.conversation': { kind: 'single', scope: 'session' } },
+    inject: () => ({
+      transfer: (link, direction, labels) => { void control.transfer(link, direction, labels); },
+      openIndependent: () => {
+        const main = ctx.sidebarRight.mounted.getSnapshot();
+        if (main !== undefined) void control.open(main);
+      },
+    }),
   }, SidecarTab);
   slot('sidecarChat.conversation', {}, SidecarConversation);
   slot('sidebar.right.pane.tab.title', { key: id, locale: ns }, SidecarTitle);

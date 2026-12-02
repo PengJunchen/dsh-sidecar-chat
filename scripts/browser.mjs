@@ -31,7 +31,9 @@ try {
   assert.ok(parent);
   const side = page.locator('[data-sidecar-chat]').filter({ visible: true });
   await page.getByRole('button', { name: 'Side chat', exact: true }).click();
-  await side.getByText('Original question', { exact: true }).waitFor();
+  await side.locator(composer).waitFor();
+  assert.equal(await side.getByText('Original question', { exact: true }).count(), 0);
+  assert.equal(await side.getByText('Answered by fixture-main', { exact: true }).count(), 0);
   const child = await getThread(side).getAttribute('data-conversation-session');
   assert.ok(child && child !== parent);
   await modelButton(side, 'fixture-main').click();
@@ -47,6 +49,18 @@ try {
   assert.equal(await main.getByText('Side question', { exact: true }).count(), 0);
   assert.equal(await currentId(), parent);
   await page.screenshot({ path: join(evidence, 'independent-models.png') });
+  await side.locator(composer).fill('Inspect quoted context');
+  await side.getByRole('button', { name: 'Quote main chat', exact: true }).click();
+  await side.locator(composer).filter({ hasText: /Inspect quoted context[\s\S]*Original question/ }).waitFor();
+  assert.equal(await main.getByText('Inspect quoted context', { exact: true }).count(), 0);
+  await side.getByRole('button', { name: 'Send message', exact: true }).click();
+  await side.getByText('Quoted context confirmed by fixture-side', { exact: true }).waitFor();
+  await main.locator(composer).fill('Keep my main draft');
+  await side.getByRole('button', { name: 'Draft back to main', exact: true }).click();
+  await main.locator(composer).filter({ hasText: /Keep my main draft[\s\S]*Quoted context confirmed by fixture-side/ }).waitFor();
+  assert.equal(await main.getByText('Returned note confirmed by fixture-main', { exact: true }).count(), 0);
+  await main.getByRole('button', { name: 'Send message', exact: true }).click();
+  await main.getByText('Returned note confirmed by fixture-main', { exact: true }).waitFor();
   await page.reload();
   await side.getByText('Answered by fixture-side', { exact: true }).waitFor();
   assert.equal(await getThread(side).getAttribute('data-conversation-session'), child);
@@ -83,7 +97,7 @@ try {
     element.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: rect.left + 5, clientY: rect.top + 5 }));
   });
   await page.getByRole('button', { name: 'Ask in side chat', exact: true }).click();
-  const quoted = sideDraft.filter({ hasText: /Excerpt from the conversation:[\s\S]*Answered by fixture-main/ });
+  const quoted = sideDraft.filter({ hasText: /Excerpt from the main chat:[\s\S]*Answered by fixture-main/ });
   await quoted.waitFor();
   assert.equal(await currentId(), parent);
   await page.screenshot({ path: join(evidence, 'quoted-draft.png') });
@@ -91,7 +105,7 @@ try {
   await quoted.waitFor();
   assert.equal(await currentId(), parent);
   assert.deepEqual(errors, []);
-  console.log('PASS: official Web runtime, header entry, child model switch, scoped response, staged slash and selected text, reload.');
+  console.log('PASS: official Web runtime, header entry, child model switch, isolated request histories, explicit context and return drafts, slash and selected text, reload.');
 } catch (error) {
   await page.screenshot({ path: join(evidence, 'failed.png') }).catch(() => {});
   console.error(errors.map(error => error.replace(/https?:\/\/\S+/g, '[url]')));

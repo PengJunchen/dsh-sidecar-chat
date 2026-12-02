@@ -1,11 +1,9 @@
 /** Ordinary Session references owned by Sidebar resource occurrences. */
 import type { ISessions, SessionReference } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { ResourceProvider } from '@deepseek-ai/dsh-client-resources/client'
-import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { RemoteError, remoteErrorOf } from '@deepseek-ai/dsh-typert-protocol'
 
-/** Resource prefix for a side conversation; the remainder is the encoded child Session identity. */
-export const SIDECHAT_ADDRESS = 'dsh-resource://community-sidecar/session/'
+import { parseSidechatAddress } from './link.ts'
 
 declare module '@deepseek-ai/dsh-api-session-controller/client' {
   interface SessionReferenceSourceMap {
@@ -20,32 +18,6 @@ declare module '@deepseek-ai/dsh-client-ui-slots/client' {
 }
 
 /**
- * Address a child conversation without retaining it.
- * @param id - durable child Session identity.
- * @returns canonical Sidebar resource address.
- */
-export function sidechatAddress(id: SessionId): string {
-  return `${SIDECHAT_ADDRESS}${encodeURIComponent(id)}`
-}
-
-/**
- * Parse a Sidebar address at the resource input boundary.
- * @param address - candidate resource address.
- * @returns the child Session identity, or undefined for malformed or foreign addresses.
- */
-export function parseSidechatAddress(address: string): SessionId | undefined {
-  if (!address.startsWith(SIDECHAT_ADDRESS)) return undefined
-  const encoded = address.slice(SIDECHAT_ADDRESS.length)
-  if (encoded === '' || /[/?#]/u.test(encoded)) return undefined
-  try {
-    const id = decodeURIComponent(encoded)
-    return /^session-[\w-]+$/u.test(id) ? id as SessionId : undefined
-  } catch (_invalidEncoding) {
-    return undefined
-  }
-}
-
-/**
  * Retain the child Session with its `conversation` facet while its resource is mounted, so the tab's Chat
  * folds the event window; releasing never cancels the Host Agent.
  * Acquisition failures and malformed addresses yield a failure frame.
@@ -56,7 +28,7 @@ export function sidechatResourceProvider(sessions: Pick<ISessions, 'retain'>): R
   return {
     protocol: 'community-sidecar',
     async *open(address, { signal }) {
-      const id = parseSidechatAddress(address)
+      const id = parseSidechatAddress(address)?.child
       if (id === undefined) {
         yield { ok: false, error: new RemoteError('gateway/bad-request', `sidechat: invalid resource address "${address}"`, {}) }
         return
