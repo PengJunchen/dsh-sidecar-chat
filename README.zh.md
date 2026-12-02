@@ -9,7 +9,7 @@
 适配 **DeepSeek Harness 0.2.2-rc.5** 和 **0.2.3-alpha.3**。桌面应用自带运行时。单独使用 CLI 时，请按所用 Harness 版本的要求准备 Node.js，并在 PATH 中安装 pnpm。若同一配置已启用官方可选实验插件 `@deepseek-ai/dsh-client-ui-sidechat`，请先移除它。两个插件都注册了 `/side`。
 
 ```sh
-dsh plugin --profile web add https://github.com/PengJunchen/dsh-sidecar-chat/releases/download/v0.3.1/dsh-sidecar-chat-0.3.1.tgz
+dsh plugin --profile web add https://github.com/PengJunchen/dsh-sidecar-chat/releases/download/v0.3.2/dsh-sidecar-chat-0.3.2.tgz
 dsh web
 ```
 
@@ -20,6 +20,7 @@ dsh web
 - 点标题旁的 **侧边对话**，或输入 `/side`。
 - 在右边输入框下方打开模型菜单，为当前侧边会话选模型。
 - 输入 `/side <问题>`，问题会成为右侧草稿，可以先核对内容和模型，再手动发送。
+- 侧边发送消息时，模型会获得该标签关联主会话的一小段近期内容作为背景。
 - 在已完成的回答中选中文字，右键选择 **在侧边对话中提问**，摘录会进入右侧草稿。
 - 「引用主会话」将最近可用内容摘录到右侧草稿。「带回主会话草稿」把侧边最新答复附到主会话草稿。已有草稿保留，确认后使用对应会话的发送按钮。
 - 如需读其他会话，在右侧输入 `@`，选中具体会话并发送。每次选择只引入所选会话。
@@ -27,6 +28,6 @@ dsh web
 
 ## 实现
 
-命令和按钮通过公开的 Harness Client 接口注册。插件通过原生 Session API 新建空会话，侧栏只保存两个会话 ID。按需引用时，只提取可见文本。引用和回传先进入可编辑草稿，点击发送后才进入模型请求。普通工具沿用 Harness 原有权限。新建侧边会话可定向读取自身或关联主会话的事件。对全量会话搜索和无关会话直接读取的限制只应用于已标识的侧边会话。读取其他会话可用 `@` 明确引用，由 Harness 校验权限。已有绑定的旧标签可继续引用主会话及回填草稿。如需新版的定向读取，可新开侧边，旧记录照常保留。
+命令和按钮通过公开的 Harness Client 接口注册。插件通过原生 Session API 新建空会话，侧栏保存主、侧会话 ID。发送侧边消息时，Host 只读取同一工作区中关联的主会话，通过 Harness 的运行时上下文提供有长度上限的可见文本。侧边会话保留独立记录。启用原生会话事件工具时，侧栏可以读取自己及关联主会话的事件。侧栏工具拦截全量检索、无关会话事件和对已知 Harness 会话存储路径的直接访问。普通工作区命令沿用 Harness 权限。读取其他会话用原生 `@` 选择。旧版独立标签重新打开时会从侧栏地址恢复关联。
 
 构建和验证见 [English README](README.md#develop)，原始代码来源见 [NOTICE.md](NOTICE.md)。

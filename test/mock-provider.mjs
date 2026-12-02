@@ -33,6 +33,7 @@ export function apply(ctx) {
       const incoming = options.messages.filter(message => message.role === 'user');
       const prompt = messageText(incoming.findLast(message => message.source?.kind === 'user') ?? incoming.findLast(message => message.source === undefined));
       const request = JSON.stringify(options.messages);
+      const mainContext = messageText(incoming.findLast(message => message.source?.kind === 'runtime-context'));
       const tools = options.tools?.map(tool => tool.name) ?? [];
       if (prompt.includes('Original question') && !options.sessionId?.startsWith('session-sidecar-')
           && !tools.includes('session_search')) {
@@ -43,6 +44,8 @@ export function apply(ctx) {
         ['Check linked main tool', 'session_event_read', { session_id: options.sessionId?.split('--')[1] }, 'LINKED-READ-OK', false, 'Linked main tool confirmed'],
         ['Check unauthorized lookup', 'session_event_read', { session_id: 'session-never-share' }, 'UNRELATED-READ-FIXTURE', true, 'Unrelated lookup blocked'],
         ['Check unauthorized search', 'session_search', {}, 'OTHER-SESSION-FIXTURE-98F4', true, 'Broad search blocked'],
+        ['Check workspace shell', 'bash', { command: 'printf WORKSPACE-SHELL-OK', description: 'Print a workspace tool test marker' }, 'WORKSPACE-SHELL-OK', false, 'Workspace shell confirmed'],
+        ['Check storage enumeration', 'bash', { command: 'find ~/.dsh/sessions -type f', description: 'Check the local session storage boundary' }, 'Use this side chat or its linked main chat', true, 'Storage enumeration blocked'],
       ];
       const check = checks.find(([phrase]) => prompt.includes(phrase));
       let toolConfirmation;
@@ -59,7 +62,8 @@ export function apply(ctx) {
           yield { type: 'finish', reason: { kind: 'tool-calls' } };
           return;
         }
-        if (messageText(result).includes(marker) === blocked || Boolean(result.isError) !== blocked) {
+        const containsMarker = messageText(result).includes(marker);
+        if (Boolean(result.isError) !== blocked || containsMarker !== (!blocked || phrase === 'Check storage enumeration')) {
           throw new Error('Unexpected permission result for ' + name);
         }
         toolConfirmation = confirmation;
@@ -70,8 +74,15 @@ export function apply(ctx) {
           return 'Explicit session reference confirmed';
         }
         if (prompt.includes('UnrelatedArchive')) return 'OTHER-SESSION-FIXTURE-98F4';
-        if (prompt.includes('Side question') && (request.includes('Original question') || request.includes('OTHER-SESSION-FIXTURE-98F4'))) {
-          throw new Error('Main history was included in the side model request');
+        if (prompt.includes('Side question') && (!mainContext.includes('Original question')
+          || !mainContext.includes('Answered by fixture-main') || request.includes('OTHER-SESSION-FIXTURE-98F4'))) {
+          throw new Error('The side model request was not scoped to the linked main chat');
+        }
+        if (prompt.includes('Check refreshed main') || prompt.includes('Check legacy main')) {
+          if (!mainContext.includes('Returned note confirmed by fixture-main') || request.includes('OTHER-SESSION-FIXTURE-98F4')) {
+            throw new Error('The resumed side chat did not receive the current main excerpt');
+          }
+          return 'Current main excerpt confirmed';
         }
         if (prompt.includes('Inspect quoted context')) {
           if (!prompt.includes('Original question')) throw new Error('Explicit quotation failed');

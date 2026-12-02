@@ -9,7 +9,7 @@ Sidecar Chat opens a conversation beside the main chat. It opens a fresh session
 This release supports DeepSeek Harness **0.2.2-rc.5** and **0.2.3-alpha.3**. Desktop supplies its own runtime. For a standalone CLI, use the Node.js version required by the selected Harness release and install pnpm on your PATH. If you enabled DeepSeek's optional `@deepseek-ai/dsh-client-ui-sidechat` in the same profile, remove it first because both extensions register `/side`.
 
 ```sh
-dsh plugin --profile web add https://github.com/PengJunchen/dsh-sidecar-chat/releases/download/v0.3.1/dsh-sidecar-chat-0.3.1.tgz
+dsh plugin --profile web add https://github.com/PengJunchen/dsh-sidecar-chat/releases/download/v0.3.2/dsh-sidecar-chat-0.3.2.tgz
 dsh web
 ```
 
@@ -20,6 +20,7 @@ For the desktop app, install the tarball through the native plugin manager or us
 - Click **Side chat** in its header or enter `/side`.
 - Use the model menu in the right-hand composer to select the model for that side session.
 - Enter `/side <question>` to stage an editable draft on the right. You can review the prompt and choose the model before pressing Send.
+- When you send a side message, the model receives a short, recent excerpt from that tab's linked main chat as background.
 - Select text in a completed assistant response, open its context menu, and choose **Ask in side chat**. The excerpt opens in the side draft.
 - **Quote main chat** stages the most recent completed main turn as a bounded excerpt in the side composer. **Draft back to main** stages the latest side answer in the main composer. Existing drafts are preserved, and sending uses the normal Send button.
 - To read a different session, type `@`, select that session in the composer, and send the reference. Each selection grants context for that chat only.
@@ -27,7 +28,7 @@ For the desktop app, install the tarball through the native plugin manager or us
 
 ## Behavior
 
-The bundle creates an empty Harness Session. The sidebar stores only the main and side session IDs. It reads visible text from the linked main session only when explicitly asked to quote. Ordinary tools keep their Harness permissions. For side sessions created with this version, the native session-event reads can target the side chat and its linked main chat. Broad history search and direct event reads from unrelated sessions require an explicit `@` reference instead. Excerpts enter a model request when the user sends the draft. Previously linked tabs can still quote their main chat and return drafts. Start a new side chat to use native targeted reads of the main chat if the tab predates this release. Original fork-only tabs retain their stored records.
+The bundle creates an empty Harness Session. The sidebar stores the main and side session IDs. On a side turn, the Host observes only the linked main session in the same workspace and supplies bounded visible text through Harness runtime context. The side transcript remains independent. Native event tools, when enabled, can target the side chat and its linked main chat. The side tool guard blocks broad history queries and direct access to known Harness session storage paths. Workspace shell commands retain their normal permissions. Use the native `@` picker to reference another session. Older independent tabs restore their link from the sidebar address when reopened. Original fork-only tabs retain their stored records.
 
 The UI uses the public command, text-interaction, conversation, and right-sidebar extension points. The Host entry applies the history check only to identified side agents. The linked main chat and other ordinary Harness sessions retain their configuration. See [upstream attribution](NOTICE.md).
 

@@ -4,6 +4,7 @@ import type { ResourceProvider } from '@deepseek-ai/dsh-client-resources/client'
 import { RemoteError, remoteErrorOf } from '@deepseek-ai/dsh-typert-protocol'
 
 import { parseSidechatAddress } from './link.ts'
+import { isScopedSidecar, linkedMainId, linkSidecarCommand } from '../session-scope.ts'
 
 declare module '@deepseek-ai/dsh-api-session-controller/client' {
   interface SessionReferenceSourceMap {
@@ -43,6 +44,16 @@ export function sidechatResourceProvider(sessions: Pick<ISessions, 'retain'>): R
         return
       }
       try {
+        if (isScopedSidecar(link.child) && !linkedMainId(link.child)) {
+          try {
+            const { session } = await reference.ready
+            if (signal.aborted) return
+            await session.command('/' + linkSidecarCommand + ' ' + link.parent)
+          } catch {
+            // Keep the old transcript reachable even if the host cannot restore the automatic link.
+          }
+        }
+        if (signal.aborted) return
         yield { ok: true, value: reference }
         await new Promise<void>((resolve) => {
           if (signal.aborted) resolve()

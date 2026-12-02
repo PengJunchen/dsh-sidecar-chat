@@ -9,7 +9,7 @@ const shared = {
   legalComments: 'inline',
   target: 'es2022',
 };
-const host = await build({ ...shared, entryPoints: ['src/index.ts'], format: 'esm' });
+const host = await build({ ...shared, entryPoints: ['src/index.ts'], format: 'esm', platform: 'node' });
 await writeFile(new URL('index.js', output), host.outputFiles[0].text);
 const client = await build({
   ...shared,

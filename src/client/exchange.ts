@@ -14,17 +14,27 @@ function textOf(content: readonly { type: string; text?: string }[]): string {
 
 /** Read visible text from the latest settled exchange. A paged window can
  * contain the answer and end marker without the opening event. */
+type SessionEvent = Extract<SessionEventLikeEntry, { type: 'event' }>['event'];
+
 export function latestExchange(entries: readonly SessionEventLikeEntry[], { allowQuestion = false } = {}) {
+  return latestTextExchange(entries.length, index => {
+    const entry = entries[index];
+    return entry.type === 'event' ? entry.event : undefined;
+  }, allowQuestion);
+}
+
+export function latestTextExchange(
+  length: number, eventAt: (index: number) => SessionEvent | undefined, allowQuestion: boolean,
+) {
   let turn: number | undefined;
   let settled = false;
   let question = '';
   let answer = '';
   let lastQuestion = '';
 
-  for (let index = entries.length - 1; index >= 0; index--) {
-    const entry = entries[index];
-    if (entry.type !== 'event') continue;
-    const event = entry.event;
+  for (let index = length - 1; index >= 0; index--) {
+    const event = eventAt(index);
+    if (!event) continue;
     if (event.type === 'user/message' && event.data.source.kind === 'user') {
       const visible = textOf(event.data.content);
       if (!lastQuestion) lastQuestion = visible;

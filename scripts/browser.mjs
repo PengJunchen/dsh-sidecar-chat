@@ -79,10 +79,13 @@ try {
   assert.equal(await currentId(), parent);
 
   for (const [prompt, expected] of [
+    ['Check refreshed main', 'Current main excerpt confirmed'],
     ['Check normal tool', 'Side normal tool confirmed'],
     ['Check linked main tool', 'Linked main tool confirmed'],
     ['Check unauthorized lookup', 'Unrelated lookup blocked'],
     ['Check unauthorized search', 'Broad search blocked'],
+    ['Check workspace shell', 'Workspace shell confirmed'],
+    ['Check storage enumeration', 'Storage enumeration blocked'],
   ]) {
     await side.locator(composer).fill(prompt);
     await side.getByRole('button', { name: 'Send message', exact: true }).click();
