@@ -60,13 +60,14 @@ try {
   assert.equal(await currentId(), parent);
   await page.screenshot({ path: join(evidence, 'independent-models.png') });
   await side.locator(composer).fill('Inspect quoted context');
-  await side.getByRole('button', { name: 'Quote main chat', exact: true }).click();
+  const actions = side.getByRole('group', { name: 'Side chat actions' });
+  await actions.getByRole('button', { name: 'Quote main', exact: true }).click();
   await side.locator(composer).filter({ hasText: /Inspect quoted context[\s\S]*Original question/ }).waitFor();
   assert.equal(await main.getByText('Inspect quoted context', { exact: true }).count(), 0);
   await side.getByRole('button', { name: 'Send message', exact: true }).click();
   await side.getByText('Quoted context confirmed by fixture-side', { exact: true }).waitFor();
   await main.locator(composer).fill('Keep my main draft');
-  await side.getByRole('button', { name: 'Draft back to main', exact: true }).click();
+  await actions.getByRole('button', { name: 'Draft to main', exact: true }).click();
   await main.locator(composer).filter({ hasText: /Keep my main draft[\s\S]*Quoted context confirmed by fixture-side/ }).waitFor();
   assert.equal(await main.getByText('Returned note confirmed by fixture-main', { exact: true }).count(), 0);
   await main.getByRole('button', { name: 'Send message', exact: true }).click();

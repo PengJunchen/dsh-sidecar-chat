@@ -1,6 +1,6 @@
 {
   "name": "dsh-sidecar-chat",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "description": "A discoverable side chat with independent model selection for DeepSeek Harness.",
   "type": "module",
   "license": "MIT",

@@ -1,4 +1,7 @@
-import { useEffect } from 'react';
+import {
+  Button, IconCompareSplitOutlineRegular, IconContextInjectionOutlineRegular,
+  IconEditOutlineRegular, Toast, Tooltip,
+} from '@deepseek-ai/dsh-client-ui-primitives';
 import { SidechatControl } from './control.ts';
 import { parseSidechatAddress, SIDECHAT_ADDRESS } from './link.ts';
 import { sidechatResourceProvider } from './resource.ts';
@@ -11,63 +14,68 @@ const messages = {
     open: 'Open side chat', ask: 'Ask in side chat', title: 'Side chat',
     description: 'Open a separate conversation beside this one',
     waiting: 'Loading side chat…', failed: 'Could not open this side chat.',
-    dismiss: 'Close', draftFailed: 'Could not prepare the side chat draft.',
+    draftFailed: 'Could not prepare the conversation draft.',
     createFailed: 'Could not create a side chat.',
     subagentSource: 'Side chats are unavailable in delegated sessions.',
     attachments: 'Send attachments from the side chat composer.',
     tooLong: 'The side chat question is too long.',
     excerpt: 'Excerpt from the main chat', returned: 'Note from side chat',
-    read: 'Quote main chat', sendBack: 'Draft back to main', question: 'User', answer: 'Assistant',
+    read: 'Quote main', sendBack: 'Draft to main', question: 'User', answer: 'Assistant',
     noExcerpt: 'No completed text is available to quote yet.', excerptFailed: 'Could not read this conversation.',
     excerptAdded: 'Main chat excerpt added to the side draft.',
     returnAdded: 'Side chat note added to the main draft. Review it before sending.',
     legacy: 'This older tab was created as a fork. Open a new side chat for a separate transcript.',
-    scope: 'Quote the linked main chat. To share a different conversation, select it with @.',
+    actions: 'Side chat actions',
+    readHint: 'Add a recent excerpt from the main chat to this draft',
+    sendBackHint: 'Add the latest side reply to the main draft for review',
   },
   zh: {
     open: '打开侧边对话', ask: '在侧边对话中提问', title: '侧边对话',
     description: '在当前会话旁开启独立对话',
     waiting: '正在加载侧边对话…', failed: '无法打开此侧边对话。',
-    dismiss: '关闭', draftFailed: '无法准备侧边对话草稿。',
+    draftFailed: '无法准备会话草稿。',
     createFailed: '无法创建侧边对话。',
     subagentSource: '委派会话暂不支持侧边对话。',
     attachments: '请在侧边对话输入框中发送附件。',
     tooLong: '侧边对话的问题过长。',
     excerpt: '主会话摘录', returned: '来自侧边对话的结论',
-    read: '引用主会话', sendBack: '带回主会话草稿', question: '用户', answer: '助手',
+    read: '引用主会话', sendBack: '带回草稿', question: '用户', answer: '助手',
     noExcerpt: '暂时没有可引用的已完成文本。', excerptFailed: '无法读取此会话。',
     excerptAdded: '已将主会话摘录加入右侧草稿。',
     returnAdded: '已将侧边对话的结论加入主会话草稿，可检查后发送。',
     legacy: '此旧标签由会话分支创建。请新开侧边对话以使用独立记录。',
-    scope: '可引用关联的主会话。要读取其他会话，请用 @ 选择具体来源。',
+    actions: '侧边对话操作',
+    readHint: '将主会话近期摘录加入当前草稿',
+    sendBackHint: '将最新侧边答复加入主会话草稿，供检查后发送',
   },
 };
 const panelStyle = { display: 'flex', flexDirection: 'column', minWidth: 0, minHeight: 0, width: '100%', height: '100%' };
 const noticeStyle = { margin: 0, padding: '12px 16px', color: 'var(--dsw-alias-label-secondary)' };
-const actionStyle = { display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '5px 8px', whiteSpace: 'nowrap',
-  border: '1px solid var(--dsw-alias-separator-primary, #a0a0a055)', borderRadius: 6,
-  background: 'var(--dsw-alias-surface-1, Canvas)', color: 'inherit', cursor: 'pointer', font: 'inherit' };
-
-function SideIcon() {
-  return <span aria-hidden="true" style={{ fontSize: '16px', lineHeight: 1 }}>◫</span>;
-}
+const compactAction = { whiteSpace: 'nowrap', paddingInline: 8 };
+const transferBar = {
+  display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 2, padding: '3px 8px',
+  borderBottom: '1px solid var(--dsw-alias-border-l3, transparent)',
+};
 
 function HeaderAction({ open, useSession, t }) {
   const disabled = useSession(session => session?.subagent != null);
   if (disabled) return null;
-  return <button type="button" style={actionStyle} onClick={open} title={t('description')}>
-    <SideIcon />{t('title')}
-  </button>;
+  return <Tooltip portal side="bottom" delayMs={350} label={t('description')}>
+    <Button size="sm" style={compactAction} icon={<IconCompareSplitOutlineRegular aria-hidden />} onClick={open}>
+      {t('title')}
+    </Button>
+  </Tooltip>;
 }
 
 function SelectionAction({ ask, dismiss, readText, clearSelection, t }) {
-  return <button type="button" style={actionStyle} onPointerDown={event => event.preventDefault()} onClick={() => {
+  return <Button size="sm" icon={<IconCompareSplitOutlineRegular aria-hidden />}
+    style={compactAction} onPointerDown={event => event.preventDefault()} onClick={() => {
     const excerpt = readText();
     if (excerpt === null) { dismiss(); return; }
     clearSelection();
     dismiss();
     ask(selectionDraft(excerpt, t('excerpt')));
-  }}>{t('ask')}</button>;
+  }}>{t('ask')}</Button>;
 }
 
 function SidecarTab({ useResource, useTabInfo, SessionProvider, renderSlot, t, transfer, openIndependent }) {
@@ -76,16 +84,22 @@ function SidecarTab({ useResource, useTabInfo, SessionProvider, renderSlot, t, t
   if (link?.parent === undefined) {
     return <div style={panelStyle} data-sidecar-legacy="">
       <p style={noticeStyle}>{t('legacy')}</p>
-      <div style={{ display: 'flex', gap: 8, padding: '0 12px', flexWrap: 'wrap' }}>
-        <button type="button" style={actionStyle} onClick={openIndependent}>{t('open')}</button>
+      <div style={{ paddingInline: 12 }}>
+        <Button size="sm" icon={<IconCompareSplitOutlineRegular aria-hidden />} onClick={openIndependent}>{t('open')}</Button>
       </div>
     </div>;
   }
   const labels = { excerpt: t('excerpt'), returned: t('returned'), question: t('question'), answer: t('answer') };
   return <div style={panelStyle} data-sidecar-chat="" data-sidebar-chat="">
-    <div title={t('scope')} style={{ display: 'flex', gap: 8, padding: '8px 12px', flexWrap: 'wrap' }}>
-      <button type="button" style={actionStyle} onClick={() => transfer(link, 'read', labels)}>{t('read')}</button>
-      <button type="button" style={actionStyle} onClick={() => transfer(link, 'return', labels)}>{t('sendBack')}</button>
+    <div role="group" aria-label={t('actions')} style={transferBar}>
+      <Tooltip portal side="bottom" delayMs={350} label={t('readHint')}>
+        <Button size="sm" style={compactAction} icon={<IconContextInjectionOutlineRegular aria-hidden />}
+          onClick={() => transfer(link, 'read', labels)}>{t('read')}</Button>
+      </Tooltip>
+      <Tooltip portal side="bottom" delayMs={350} label={t('sendBackHint')}>
+        <Button size="sm" style={compactAction} icon={<IconEditOutlineRegular aria-hidden />}
+          onClick={() => transfer(link, 'return', labels)}>{t('sendBack')}</Button>
+      </Tooltip>
     </div>
     <SidecarContent address={tab.contentId} {...{useResource, SessionProvider, renderSlot, t}} />
   </div>;
@@ -112,21 +126,14 @@ function SidecarConversation({ useSession, renderFactorySlot }) {
 function SidecarTitle({ useTabInfo, useSessions, t }) {
   const child = parseSidechatAddress(useTabInfo().tab.contentId)?.child;
   const title = useSessions(value => child === undefined ? undefined : value.byId[child]?.displayTitle);
-  return <><SideIcon />{title ?? t('title')}</>;
+  return <><IconCompareSplitOutlineRegular size={14} aria-hidden />{title ?? t('title')}</>;
 }
 
 function Notice({ useNotice, dismiss, t }) {
   const item = useNotice(value => value);
-  useEffect(() => {
-    if (item === null) return;
-    const timer = setTimeout(dismiss, 5000);
-    return () => clearTimeout(timer);
-  }, [item, dismiss]);
   if (item === null) return null;
-  return <div role="status" style={{ ...actionStyle, position: 'fixed', top: '48px', left: '50%',
-    transform: 'translateX(-50%)', zIndex: 20 }}><span>{t(item.key)}</span>
-    <button type="button" aria-label={t('dismiss')} onClick={dismiss}>×</button>
-  </div>;
+  const success = item.key === 'excerptAdded' || item.key === 'returnAdded';
+  return <Toast key={item.serial} text={t(item.key)} tone={success ? 'success' : undefined} onDone={dismiss} />;
 }
 
 export const inject = [

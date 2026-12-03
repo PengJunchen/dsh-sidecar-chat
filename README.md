@@ -2,35 +2,46 @@
 
 English · [简体中文](README.zh.md)
 
-Sidecar Chat opens a conversation beside the main chat. It opens a fresh session with an independent transcript and the native Harness model picker.
+Open a second conversation beside your main chat. The side chat has its own transcript, drafts, and model. It receives a short excerpt from the linked main chat when you send a message.
+
+![DeepSeek Harness showing a book swap plan in the main chat and a volunteer checklist in the side chat, with different models selected](docs/images/linked-chat.png)
+
+*Captured in Harness Web with fictional conversations and two local demo models.*
 
 ## Install
 
-This release supports DeepSeek Harness **0.2.2-rc.5** and **0.2.3-alpha.3**. Desktop supplies its own runtime. For a standalone CLI, use the Node.js version required by the selected Harness release and install pnpm on your PATH. If you enabled DeepSeek's optional `@deepseek-ai/dsh-client-ui-sidechat` in the same profile, remove it first because both extensions register `/side`.
+Tested with DeepSeek Harness **0.2.2-rc.5** and **0.2.3-alpha.3**. If DeepSeek's optional `@deepseek-ai/dsh-client-ui-sidechat` is enabled in the same profile, remove it first to avoid a `/side` command conflict.
+
+**Desktop.** Download the archive from [GitHub Releases](https://github.com/PengJunchen/dsh-sidecar-chat/releases/tag/v0.3.3) and add it in the native plugin manager. The desktop-bundled CLI also accepts the command below with `--profile desktop`.
+
+**Web.** Use the Node.js version required by your Harness release and make pnpm available on your PATH.
 
 ```sh
-dsh plugin --profile web add https://github.com/PengJunchen/dsh-sidecar-chat/releases/download/v0.3.2/dsh-sidecar-chat-0.3.2.tgz
+dsh plugin --profile web add https://github.com/PengJunchen/dsh-sidecar-chat/releases/download/v0.3.3/dsh-sidecar-chat-0.3.3.tgz
 dsh web
 ```
 
-For the desktop app, install the tarball through the native plugin manager or use the Desktop-installed CLI with `--profile desktop`. The plugin has been verified to load and open the sidebar on the official macOS desktop **0.2.2-rc.5**. The Web integration covers both versions.
+## Try it
 
-## Use
+1. In the main chat, send “Plan a two-hour neighborhood book swap for 20 people.”
+2. Click **Side chat** in the main chat header. Use the model picker in the right-hand composer to choose a model for this side chat.
+3. In the side chat, ask “What should we tell volunteers?” The linked plan gives the side model enough context to draft a checklist.
+4. Click **Draft to main** to append the checklist to the main composer. Review it there and use **Send** when ready.
 
-- Click **Side chat** in its header or enter `/side`.
-- Use the model menu in the right-hand composer to select the model for that side session.
-- Enter `/side <question>` to stage an editable draft on the right. You can review the prompt and choose the model before pressing Send.
-- When you send a side message, the model receives a short, recent excerpt from that tab's linked main chat as background.
-- Select text in a completed assistant response, open its context menu, and choose **Ask in side chat**. The excerpt opens in the side draft.
-- **Quote main chat** stages the most recent completed main turn as a bounded excerpt in the side composer. **Draft back to main** stages the latest side answer in the main composer. Existing drafts are preserved, and sending uses the normal Send button.
-- To read a different session, type `@`, select that session in the composer, and send the reference. Each selection grants context for that chat only.
-- Opening another side chat creates another tab. Closing a tab closes the view. The session remains in Harness storage and open tabs return after reload.
+![Unsent main draft combining the user's existing text with an excerpt returned from Sidecar](docs/images/draft-to-main.png)
+
+### Other ways to work
+
+- **Open with a draft.** Enter `/side <question>` in the main chat. A bare `/side` opens an empty side chat.
+- **Bring text into the side chat.** Use **Quote main** for a recent excerpt, or select text in a main reply and right-click **Ask in side chat**. Both add editable text to the side composer.
+- **Reference another conversation.** Type `@` in the side composer and choose the conversation to include when you send the message.
+- **Keep chats separate.** Each new side chat gets its own tab and transcript. Closing a tab leaves its transcript in Harness. Open tabs return after a reload.
 
 ## Behavior
 
-The bundle creates an empty Harness Session. The sidebar stores the main and side session IDs. On a side turn, the Host observes only the linked main session in the same workspace and supplies bounded visible text through Harness runtime context. The side transcript remains independent. Native event tools, when enabled, can target the side chat and its linked main chat. The side tool guard blocks broad history queries and direct access to known Harness session storage paths. Workspace shell commands retain their normal permissions. Use the native `@` picker to reference another session. Older independent tabs restore their link from the sidebar address when reopened. Original fork-only tabs retain their stored records.
+The sidebar keeps the main and side session IDs. On each side turn, the host reads only the linked main session in the same workspace and supplies a limited excerpt through Harness runtime context. Native session-event tools, when enabled, can target the side chat and its linked main chat. The side tool guard blocks broad history queries and direct access to known Harness session storage paths. Workspace tools retain their Harness permissions. Older independent tabs restore their link from the sidebar address when reopened. Original fork-only tabs retain their stored records.
 
-The UI uses the public command, text-interaction, conversation, and right-sidebar extension points. The Host entry applies the history check only to identified side agents. The linked main chat and other ordinary Harness sessions retain their configuration. See [upstream attribution](NOTICE.md).
+The UI uses Harness primitives and the public command, text-interaction, conversation, and right-sidebar extension points. See [upstream attribution](NOTICE.md).
 
 ## Develop
 
