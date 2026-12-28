@@ -7,6 +7,7 @@ import type {} from '@deepseek-ai/dsh-system-prompt';
 import type {} from '@deepseek-ai/dsh-tools';
 import { latestTextExchange } from './client/exchange.ts';
 import { isLinkableMain, isScopedSidecar, linkedMainId, linkSidecarCommand } from './session-scope.ts';
+import { handoffTool, handoffRequestId } from './handoff.ts';
 import { touchesHistoryStorage } from './storage-scope.ts';
 
 export const inject = ['agents', 'commands', 'sessionQuery', 'systemPrompt', 'tools'];
@@ -18,7 +19,10 @@ const policy = unrelated + ' Use the linked main chat context below for question
   + 'Do not discover conversations by reading Harness session files or indexes. '
   + 'Workspace tools retain their normal permissions.';
 
-type MainContext = { parent?: SessionId; verifiedParent?: SessionId; text: string };
+type MainContext = {
+  parent?: SessionId; verifiedParent?: SessionId; text: string;
+  turn?: number; requestId?: string; prepared: boolean;
+};
 
 async function readMain(ctx: Context, agent: Agent, parent: SessionId, signal: AbortSignal) {
   try {
@@ -47,7 +51,8 @@ export function apply(ctx: Context): void {
   ctx.on('agent/created', async ({ agent }) => {
     const side = agent.id;
     if (!isScopedSidecar(side)) return;
-    const scope: MainContext = { parent: linkedMainId(side) as SessionId | undefined, text: '' };
+    const boundParent = linkedMainId(side) as SessionId | undefined;
+    const scope: MainContext = { parent: boundParent, text: '', prepared: false };
     scopes.set(agent, scope);
     if (!scope.parent) {
       // Older independent chats have the link only in their native sidebar tab address.
@@ -67,6 +72,15 @@ export function apply(ctx: Context): void {
           },
         });
       });
+    }
+    if (boundParent && !isScopedSidecar(boundParent)) {
+      agent.ctx.tools.register(handoffTool(() => {
+        if (scope.verifiedParent !== boundParent) throw new Error('The linked main chat is unavailable.');
+        if (!scope.requestId) throw new Error('Ask the user for a direct instruction to send to the linked main chat.');
+        if (scope.prepared) throw new Error('This side-chat turn has already prepared a message for the main chat.');
+        scope.prepared = true;
+        return { id: scope.requestId, parent: boundParent };
+      }));
     }
     agent.ctx.tools.guard(execution => {
       if (broadHistoryTools.has(execution.name) || touchesHistoryStorage(execution.name, execution.arguments)) {
@@ -91,11 +105,18 @@ export function apply(ctx: Context): void {
     });
   });
 
-  ctx.on('agent/pre-step', async ({ agent, signal }, next) => {
+  ctx.on('agent/pre-step', async ({ agent, signal, turn }, next) => {
     const decision = await next();
     const scope = scopes.get(agent);
-    if (!scope?.parent || decision.kind !== 'enter'
-        || !decision.messages.some(message => message.source.kind === 'user')) return decision;
+    if (!scope?.parent || decision.kind !== 'enter') return decision;
+    if (scope.turn !== turn) {
+      scope.turn = turn;
+      scope.requestId = undefined;
+      scope.prepared = false;
+    }
+    const latestUser = decision.messages.findLast(message => message.source.kind === 'user');
+    if (!latestUser) return decision;
+    scope.requestId = handoffRequestId(latestUser, agent.id);
     const exchange = await readMain(ctx, agent, scope.parent, signal);
     scope.verifiedParent = exchange ? scope.parent : undefined;
     scope.text = exchange ? renderMain(exchange) : '';

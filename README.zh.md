@@ -10,14 +10,14 @@
 
 ## 安装
 
-已在 **DeepSeek Harness 0.2.2-rc.5** 和 **0.2.3-alpha.3** 测试。如果同一配置已经启用了官方实验插件 `@deepseek-ai/dsh-client-ui-sidechat`，请先移除它，以免 `/side` 命令冲突。
+插件声明支持 DeepSeek Harness `>=0.2.0`，包含 0.4.0-rc.1。如果同一配置已经启用了官方实验插件 `@deepseek-ai/dsh-client-ui-sidechat`，请先移除它，以免 `/side` 命令冲突。
 
-**桌面端。** 从 [GitHub Releases](https://github.com/PengJunchen/dsh-sidecar-chat/releases/tag/v0.3.3) 下载安装包，在原生插件管理器中添加。也可以使用桌面客户端自带的 CLI，把下方命令的 `--profile web` 换成 `--profile desktop`。
+**桌面端。** 下载 [dsh-sidecar-chat-0.4.2.tgz](https://github.com/PengJunchen/dsh-sidecar-chat/releases/download/v0.4.2/dsh-sidecar-chat-0.4.2.tgz)，在 **插件 → 添加插件** 中选择安装包。升级时替换旧包并重启 Harness。也可以使用桌面客户端自带的 CLI，把下方命令的 `--profile web` 换成 `--profile desktop`。
 
 **Web 端。** 按当前 Harness 版本的要求准备 Node.js，并确保 PATH 中有 pnpm。
 
 ```sh
-dsh plugin --profile web add https://github.com/PengJunchen/dsh-sidecar-chat/releases/download/v0.3.3/dsh-sidecar-chat-0.3.3.tgz
+dsh plugin --profile web add https://github.com/PengJunchen/dsh-sidecar-chat/releases/download/v0.4.2/dsh-sidecar-chat-0.4.2.tgz
 dsh web
 ```
 
@@ -29,6 +29,14 @@ dsh web
 4. 点 **带回草稿**，清单会追加到主会话输入框。检查正文后，再点主会话的发送按钮。
 
 ![主会话输入框中的原草稿和从侧边会话带回的清单，仍处于未发送状态](docs/images/draft-to-main.png)
+
+### 用自然语言发回主会话
+
+在侧聊输入「请把刚才的志愿者清单发给主会话」。看到「已提交到关联的主会话」后，主会话会把清单作为一条新消息处理。主会话忙时按原生队列等到当前回合结束，并继续使用主会话自己选的模型。只说「总结清单」会在右侧得到答复。已有的 **带回草稿** 可用于先检查正文。
+
+发送需要本机所有者在当前侧聊明确提出，并且侧聊须有创建时保存的主会话绑定。若旧标签还在用早期链接方式，可从同一主会话重新开一个侧聊。发送时请保持对应侧聊打开直到收到提交回执。断开连接时先检查主会话队列或记录，再决定是否重发。
+
+[桌面验收步骤](docs/desktop-handoff.zh.md)
 
 ### 其他用法
 

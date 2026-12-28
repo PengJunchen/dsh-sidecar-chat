@@ -3,7 +3,8 @@ import type { SessionId } from '@deepseek-ai/dsh-session/types';
 import { sidechatAddress, type SidechatLink } from './link.ts';
 import { latestExchange } from './exchange.ts';
 import { selectionDraft } from './prompt.ts';
-import { createSidecarId } from '../session-scope.ts';
+import type { HandoffStatus } from './handoff.ts';
+import { createSidecarId, isLinkableMain, isScopedSidecar } from '../session-scope.ts';
 
 function createNoticeStore<T>(value: T) {
   const listeners = new Set<() => void>();
@@ -22,7 +23,7 @@ function createNoticeStore<T>(value: T) {
 }
 
 type NoticeKey = 'createFailed' | 'subagentSource' | 'draftFailed' | 'noExcerpt' | 'excerptFailed'
-  | 'excerptAdded' | 'returnAdded';
+  | 'excerptAdded' | 'returnAdded' | HandoffStatus;
 type Direction = 'read' | 'return';
 type Labels = { excerpt: string; returned: string; question: string; answer: string };
 
@@ -36,8 +37,8 @@ export class SidechatControl {
   constructor(private readonly ctx: Context) {}
 
   async open(source: SessionId, draft?: string): Promise<NoticeKey | undefined> {
-    const parent = this.ctx.sidebarRight.mounted.getSnapshot();
-    if (parent === undefined || this.closed || this.creating.has(parent)) return 'createFailed';
+    const parent = source;
+    if (this.closed || this.creating.has(parent) || !isLinkableMain(parent) || isScopedSidecar(parent)) return 'createFailed';
     if (this.ctx.sessions.subagentAddress(source) !== undefined) return this.notify('subagentSource');
 
     this.creating.add(parent);
@@ -94,7 +95,7 @@ export class SidechatControl {
       }) === 'applied');
   }
 
-  private notify(key: NoticeKey): NoticeKey {
+  notify(key: NoticeKey): NoticeKey {
     if (!this.closed) this.notice.set({ serial: ++this.serial, key });
     return key;
   }

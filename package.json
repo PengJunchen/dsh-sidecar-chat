@@ -1,6 +1,6 @@
 {
   "name": "dsh-sidecar-chat",
-  "version": "0.3.3",
+  "version": "0.4.2",
   "description": "A discoverable side chat with independent model selection for DeepSeek Harness.",
   "type": "module",
   "license": "MIT",
@@ -48,13 +48,14 @@
     "build": "node scripts/build.mjs",
     "test": "node --test test/*.test.mjs",
     "check": "npm run build && npm test",
-    "test:browser": "node scripts/browser.mjs"
+    "test:browser": "node scripts/browser.mjs",
+    "test:handoff": "node scripts/handoff-browser.mjs"
   },
   "devDependencies": {
     "esbuild": "0.28.2",
     "playwright-core": "1.62.1"
   },
   "engines": {
-    "dsh": "0.2.2-rc.5 || 0.2.3-alpha.3"
+    "dsh": ">=0.2.0"
   }
 }

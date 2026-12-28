@@ -23,6 +23,9 @@ const messages = {
     read: 'Quote main', sendBack: 'Draft to main', question: 'User', answer: 'Assistant',
     noExcerpt: 'No completed text is available to quote yet.', excerptFailed: 'Could not read this conversation.',
     excerptAdded: 'Main chat excerpt added to the side draft.',
+    handoffAccepted: 'Sent to the linked main chat.',
+    handoffRejected: 'Could not send to the linked main chat.',
+    handoffUnknown: 'Delivery could not be confirmed. Check the linked main chat before resending.',
     returnAdded: 'Side chat note added to the main draft. Review it before sending.',
     legacy: 'This older tab was created as a fork. Open a new side chat for a separate transcript.',
     actions: 'Side chat actions',
@@ -42,6 +45,9 @@ const messages = {
     read: '引用主会话', sendBack: '带回草稿', question: '用户', answer: '助手',
     noExcerpt: '暂时没有可引用的已完成文本。', excerptFailed: '无法读取此会话。',
     excerptAdded: '已将主会话摘录加入右侧草稿。',
+    handoffAccepted: '已提交到关联的主会话。',
+    handoffRejected: '无法发送到关联的主会话。',
+    handoffUnknown: '无法确认投递。再次发送前，请先查看关联的主会话。',
     returnAdded: '已将侧边对话的结论加入主会话草稿，可检查后发送。',
     legacy: '此旧标签由会话分支创建。请新开侧边对话以使用独立记录。',
     actions: '侧边对话操作',
@@ -132,7 +138,7 @@ function SidecarTitle({ useTabInfo, useSessions, t }) {
 function Notice({ useNotice, dismiss, t }) {
   const item = useNotice(value => value);
   if (item === null) return null;
-  const success = item.key === 'excerptAdded' || item.key === 'returnAdded';
+  const success = item.key === 'excerptAdded' || item.key === 'returnAdded' || item.key === 'handoffAccepted';
   return <Toast key={item.serial} text={t(item.key)} tone={success ? 'success' : undefined} onDone={dismiss} />;
 }
 
@@ -194,7 +200,7 @@ export function apply(ctx) {
   slot('shell.overlay', {
     id, locale: ns, inject: () => ({ hooks: { notice: control.notice }, dismiss: () => control.dismiss() }),
   }, Notice);
-  ctx.effect(() => ctx.resources.register(sidechatResourceProvider(ctx.sessions)), 'sidecar: child resources');
+  ctx.effect(() => ctx.resources.register(sidechatResourceProvider(ctx.sessions, status => control.notify(status))), 'sidecar: child resources');
   ctx.effect(() => ctx.sidebarRightTabs.register({
     id, kind: 'sidecarChat', patterns: [SIDECHAT_ADDRESS + '**'],
     canOpen: address => parseSidechatAddress(address) !== undefined,

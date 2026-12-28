@@ -10,14 +10,14 @@ Open a second conversation beside your main chat. The side chat has its own tran
 
 ## Install
 
-Tested with DeepSeek Harness **0.2.2-rc.5** and **0.2.3-alpha.3**. If DeepSeek's optional `@deepseek-ai/dsh-client-ui-sidechat` is enabled in the same profile, remove it first to avoid a `/side` command conflict.
+Sidecar Chat declares support for DeepSeek Harness `>=0.2.0`, including 0.4.0-rc.1. If DeepSeek's optional `@deepseek-ai/dsh-client-ui-sidechat` is enabled in the same profile, remove it first to avoid a `/side` command conflict.
 
-**Desktop.** Download the archive from [GitHub Releases](https://github.com/PengJunchen/dsh-sidecar-chat/releases/tag/v0.3.3) and add it in the native plugin manager. The desktop-bundled CLI also accepts the command below with `--profile desktop`.
+**Desktop.** Download [dsh-sidecar-chat-0.4.2.tgz](https://github.com/PengJunchen/dsh-sidecar-chat/releases/download/v0.4.2/dsh-sidecar-chat-0.4.2.tgz) and select it in **Plugins → Add plugin**. If upgrading, replace the older package and restart Harness. With the bundled CLI, replace `--profile web` below with `--profile desktop`.
 
 **Web.** Use the Node.js version required by your Harness release and make pnpm available on your PATH.
 
 ```sh
-dsh plugin --profile web add https://github.com/PengJunchen/dsh-sidecar-chat/releases/download/v0.3.3/dsh-sidecar-chat-0.3.3.tgz
+dsh plugin --profile web add https://github.com/PengJunchen/dsh-sidecar-chat/releases/download/v0.4.2/dsh-sidecar-chat-0.4.2.tgz
 dsh web
 ```
 
@@ -29,6 +29,12 @@ dsh web
 4. Click **Draft to main** to append the checklist to the main composer. Review it there and use **Send** when ready.
 
 ![Unsent main draft combining the user's existing text with an excerpt returned from Sidecar](docs/images/draft-to-main.png)
+
+### Send by asking in the side chat
+
+Ask “Send the volunteer checklist to the linked main chat.” The client confirms when Harness accepts the note. If the main chat is busy, Harness queues a new turn and processes it with that chat’s own model. “Summarize the checklist” replies in the side chat. Use **Draft to main** to review and edit before sending.
+
+This requires a direct request from the local owner in a side chat with a parent link stored when it was created. If an older tab uses the legacy link, open a new side chat from its main chat. Keep the side chat open until the receipt appears. After a disconnect, check the main chat or its queue before asking again.
 
 ### Other ways to work
 

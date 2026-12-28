@@ -32,7 +32,7 @@ test('only a side agent observes its linked main and gets a narrow history guard
       assert.deepEqual(services, ['commands']);
       setup({ commands: { register(definition) { bind = definition.handler; } } });
     },
-    tools: { guard(handler) { guard = handler; } },
+    tools: { register() {}, guard(handler) { guard = handler; } },
     systemPrompt: {
       section(section) { assert.match(section.text, /linked main chat/); },
       context(definition) { context = definition.text; },

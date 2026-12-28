@@ -4,6 +4,7 @@ import type { ResourceProvider } from '@deepseek-ai/dsh-client-resources/client'
 import { RemoteError, remoteErrorOf } from '@deepseek-ai/dsh-typert-protocol'
 
 import { parseSidechatAddress } from './link.ts'
+import { watchHandoff, type HandoffStatus } from './handoff.ts'
 import { isScopedSidecar, linkedMainId, linkSidecarCommand } from '../session-scope.ts'
 
 declare module '@deepseek-ai/dsh-api-session-controller/client' {
@@ -25,7 +26,9 @@ declare module '@deepseek-ai/dsh-client-ui-slots/client' {
  * @param sessions - ordinary Session reference owner.
  * @returns the resource provider.
  */
-export function sidechatResourceProvider(sessions: Pick<ISessions, 'retain'>): ResourceProvider<'community-sidecar'> {
+export function sidechatResourceProvider(
+  sessions: Pick<ISessions, 'retain' | 'using'>, notify: (status: HandoffStatus) => void,
+): ResourceProvider<'community-sidecar'> {
   return {
     protocol: 'community-sidecar',
     async *open(address, { signal }) {
@@ -43,7 +46,9 @@ export function sidechatResourceProvider(sessions: Pick<ISessions, 'retain'>): R
           ?? new RemoteError('gateway/internal', error instanceof Error ? error.message : String(error), {}) }
         return
       }
+      let stopWatching: (() => void) | undefined
       try {
+        if (linkedMainId(link.child) === link.parent) stopWatching = watchHandoff(sessions, reference, link, signal, notify)
         if (isScopedSidecar(link.child) && !linkedMainId(link.child)) {
           try {
             const { session } = await reference.ready
@@ -60,6 +65,7 @@ export function sidechatResourceProvider(sessions: Pick<ISessions, 'retain'>): R
           else signal.addEventListener('abort', () => { resolve() }, { once: true })
         })
       } finally {
+        stopWatching?.()
         reference.release()
       }
     },
